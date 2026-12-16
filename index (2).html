@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oddsle</title>
+<meta name="claude:search" content="Oddsle is a daily probability guessing game, like Wordle for odds. Each day players get one real-world event and four tries to guess its odds as 1 in N, where each guess scores up to 100 points by closeness, with hotter or colder hints after each guess. The answer reveals the math and the source, and results can be copied as an emoji grid. Bright yellow board with bold rounded type.">
+<meta name="description" content="Guess the real-world odds. One new challenge every day.">
+<meta property="og:title" content="Oddsle: the daily odds game">
+<meta property="og:description" content="Guess the real-world odds. One new challenge every day.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kaitlynag.github.io/oddsle/">
+<meta property="og:image" content="https://kaitlynag.github.io/oddsle/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='3' y='3' width='34' height='34' rx='9' fill='%23fffdf3' stroke='%231b1b1b' stroke-width='3'/%3E%3Ccircle cx='13' cy='13' r='3.5' fill='%231b1b1b'/%3E%3Ccircle cx='20' cy='20' r='3.5' fill='%23ff5a36'/%3E%3Ccircle cx='27' cy='27' r='3.5' fill='%231b1b1b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#17160f);--card:light-dark(#fffdf3,#24221a);--ink:light-dark(#1b1b1b,#f6f1dc);--mute:light-dark(#5b5640,#b8b194);--blue:light-dark(#2d5bff,#7d9bff);--line:light-dark(#1b1b1b,#f6f1dc);--hot:#ff5a36;--warm:#ffb020;--cold:#5aa9ff;--win:#20b26b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"DM Sans",sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{max-width:640px;margin:0 auto;padding:18px 16px 6px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo h1{font-size:40px;font-weight:700;letter-spacing:-.5px}
+.die{width:40px;height:40px;flex:none}
+.hbtns{display:flex;gap:8px}
+.ib{min-width:44px;height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+.sub{max-width:640px;margin:0 auto;padding:0 16px 14px;color:var(--mute);font-weight:500}
+</style>
+<header>
+  <div class="logo">
+    <svg class="die" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="var(--card)" stroke="var(--line)" stroke-width="3"/><circle cx="13" cy="13" r="3.2" fill="var(--ink)"/><circle cx="20" cy="20" r="3.2" fill="var(--hot)"/><circle cx="27" cy="27" r="3.2" fill="var(--ink)"/></svg>
+    <h1>Oddsle</h1>
+  </div>
+  <div class="hbtns">
+    <button class="ib" id="helpBtn" aria-label="How to play">?</button>
+    <button class="ib" id="statsBtn">Stats</button>
+  </div>
+</header>
+<p class="sub" id="dayLine">Today's odds</p>
+
+<style>
+main{max-width:640px;margin:0 auto;padding:0 16px 40px}
+.board{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:22px;box-shadow:6px 6px 0 var(--line)}
+.tag{display:inline-block;background:var(--blue);color:#fff;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px}
+.q{font-size:clamp(24px,5.5vw,34px);font-weight:600;margin:14px 0 6px}
+.qsub{color:var(--mute);margin:0 0 18px}
+.rule{margin:-8px 0 18px;font-weight:700;font-size:14px;color:var(--blue)}
+.guess-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.guess-row label{font-family:Fredoka,sans-serif;font-size:28px;font-weight:600}
+#num{flex:1 1 180px;font-size:24px;font-weight:700;padding:10px 14px;border:3px solid var(--line);border-radius:14px;background:var(--bg);font-family:Fredoka,sans-serif}
+#go{height:56px;padding:0 24px;border:3px solid var(--line);border-radius:14px;background:var(--hot);color:#fff;font-family:Fredoka,sans-serif;font-size:22px;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--line)}
+#go:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+#go:disabled{opacity:.5;cursor:default}
+#slider{width:100%;margin:18px 0 4px;accent-color:var(--blue);height:28px}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.err{color:var(--hot);font-weight:700;min-height:1.5em;margin:6px 0 0}
+</style>
+<main>
+<section class="board" aria-live="polite">
+  <span class="tag" id="cat">Daily challenge</span>
+  <h2 class="q" id="q">Loading today's question…</h2>
+  <p class="qsub" id="qsub"></p>
+  <p class="rule">Your closest guess is your score, out of 100.</p>
+
+  <form id="form" autocomplete="off">
+    <div class="guess-row">
+      <label for="num">1 in</label>
+      <input id="num" inputmode="numeric" placeholder="e.g. 10,000">
+      <button id="go" type="submit">Guess</button>
+    </div>
+    <input id="slider" type="range" min="0.3" max="9" step="0.01" value="4" aria-label="Slide to pick your guess">
+    <div class="scale"><span>1 in 2</span><span>1 in 1,000</span><span>1 in 1 million</span><span>1 in 1 billion</span></div>
+    <p class="err" id="err"></p>
+  </form>
+
+<style>
+.tries{display:grid;gap:8px;margin-top:6px}
+.try{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700}
+.try .n{font-family:Fredoka,sans-serif;font-size:20px}
+.try .msg{font-weight:500;font-size:15px}
+.try .dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:#fff;font-size:15px}
+.try.empty{border-style:dashed;opacity:.45;min-height:50px}
+.hint{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--bg);font-weight:500;display:none}
+</style>
+  <div class="tries" id="tries"></div>
+  <p class="hint" id="hint"></p>
+</section>
+
+<style>
+.reveal{display:none;margin-top:22px;background:var(--card);border:3px solid var(--line);border-radius:22px;padding:22px}
+.reveal .big{font-family:Fredoka,sans-serif;font-size:clamp(34px,9vw,52px);font-weight:700;color:var(--blue);margin:4px 0 2px}
+.reveal h3{font-size:24px;margin-bottom:4px}
+.range{margin:0 0 10px;font-weight:700;color:var(--mute)}
+.math{background:var(--bg);border-radius:14px;padding:14px 16px;margin:14px 0;font-weight:500}
+.math ol{margin:0;padding-left:20px}
+.src{font-size:14px;color:var(--mute)}
+.src a{color:var(--blue)}
+.share-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+#share{height:48px;padding:0 22px;border:3px solid var(--line);border-radius:14px;background:var(--win);color:#fff;font-family:Fredoka,sans-serif;font-size:20px;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--line)}
+#grid{font-size:22px;letter-spacing:2px}
+.next{margin-top:14px;font-family:Fredoka,sans-serif;font-size:20px;font-weight:600}
+</style>
+<section class="reveal" id="reveal">
+  <h3 id="verdict"></h3>
+  <div class="big" id="answer"></div>
+  <p class="range" id="range"></p>
+  <p id="fact"></p>
+  <div class="math"><strong>The math</strong><ol id="math"></ol></div>
+  <p class="src" id="src"></p>
+  <div class="share-row"><button id="share" type="button">Copy result</button><span id="grid"></span></div>
+  <p class="next" id="next"></p>
+</section>
+
+<style>
+footer{text-align:center;color:var(--mute);font-size:14px;padding:6px 16px 30px}
+dialog{border:3px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);max-width:440px;width:calc(100% - 32px);padding:22px;box-shadow:6px 6px 0 var(--line)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog h2{font-size:28px;margin-bottom:10px}
+dialog ul{padding-left:20px}
+.key{display:grid;gap:6px;margin:12px 0}
+.key div{display:flex;gap:10px;align-items:center}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center;margin:10px 0 16px}
+.stats b{display:block;font-family:Fredoka,sans-serif;font-size:32px}
+.stats span{font-size:13px;color:var(--mute)}
+.close{height:44px;padding:0 20px;border:2px solid var(--line);border-radius:999px;background:var(--bg);font-weight:700;cursor:pointer}
+</style>
+</main>
+<footer>A new question every day at midnight · Made by Kaitlyn</footer>
+
+<dialog id="help">
+  <h2>How to play</h2>
+  <p>Every day there's one real-world event. Guess its odds as <strong>1 in ___</strong>. You get 4 tries.</p><p>Every guess scores up to <strong>100 points</strong> based on how close it is. Your best guess is your score for the day. Guessing 10× off (or worse) scores 0.</p>
+  <div class="key">
+    <div><span class="sw" style="background:var(--win)"></span>Bullseye: 95+ points (within about 10%), ends the round</div>
+    <div><span class="sw" style="background:var(--hot)"></span>Hot: 70–94 points (within about 2×)</div>
+    <div><span class="sw" style="background:var(--warm)"></span>Warm: 40–69 points (within about 4×)</div>
+    <div><span class="sw" style="background:var(--cold)"></span>Cold: under 40 points</div>
+  </div>
+  <p>Arrows tell you which way to go: ↑ means it's <em>rarer</em> than your guess (go bigger), ↓ means it's <em>more common</em> (go smaller). A hint unlocks after your second guess.</p>
+  <button class="close" type="button" data-close>Let's play</button>
+</dialog>
+
+<dialog id="statsDlg">
+  <h2>Your stats</h2>
+  <div class="stats" id="statsBox"></div>
+  <button class="close" type="button" data-close>Close</button>
+</dialog>
+
+<script>
+{
+// ---- Question bank: one per day, cycles in order. Add more anytime! ----
+const Q = [
+  {cat:"Weather", q:"Getting struck by lightning in a given year", sub:"Any one person in the U.S., in a single year.", ans:1509000,
+   hint:"The U.S. has about 332 million people, and roughly 220 are struck each year.",
+   fact:"Over an 80-year lifetime that shrinks to about 1 in 18,900. Most people who are struck survive.",
+   math:["NOAA counts about 22 deaths + 198 injuries = 220 people struck per year (2013–2022 average).","U.S. population ≈ 332,000,000.","332,000,000 ÷ 220 ≈ 1,509,000."],
+   src:["NOAA, lightning safety FAQ","https://www.noaa.gov/node/10811"]},
+  {cat:"Cards", q:"Being dealt a royal flush in 5-card poker", sub:"A-K-Q-J-10, all the same suit, from a shuffled 52-card deck.", ans:649740,
+   hint:"There are only 4 royal flushes (one per suit), and about 2.6 million possible hands.",
+   fact:"Most poker players will never see one dealt to them in their whole life.",
+   math:["Possible 5-card hands = C(52,5) = 2,598,960.","Royal flushes = 4 (one per suit).","2,598,960 ÷ 4 = 649,740."],
+   src:["Pure combinatorics, no data needed",""]},
+  {cat:"Birthdays", q:"Being born on February 29 (leap day)", sub:"Assume birthdays are spread evenly across the calendar.", ans:1461,
+   hint:"Leap day shows up once every 4 years. How many days are in 4 years?",
+   fact:"That's roughly 5 million \"leaplings\" worldwide, who only get a true birthday every 4 years.",
+   math:["Four years = 365 × 4 + 1 = 1,461 days.","Only one of those days is February 29.","So the odds are 1 in 1,461."],
+   src:["Simple probability, assuming evenly spread births",""]},
+  {cat:"Sports", q:"An average golfer making a hole-in-one on a par 3", sub:"One tee shot, average amateur player.", ans:12500,
+   hint:"Tour pros do it about 1 in 2,500 shots. Regular golfers are about 5× worse.",
+   fact:"Insurers actually sell \"hole-in-one insurance\" to tournaments that offer prizes, priced off this number. That's actuarial work!",
+   math:["The National Hole-in-One Registry estimates odds from reported aces vs. rounds played.","Pros: about 1 in 2,500. Low handicappers: about 1 in 5,000.","Average golfer: about 1 in 12,500."],
+   src:["PGA of America, citing the National Hole-in-One Registry","https://www.pga.com/archive/odds-hole-in-one-albatross-condor"]},
+  {cat:"Lottery", q:"Winning the Powerball jackpot with one ticket", sub:"Match 5 white balls (from 69) plus the red Powerball (from 26).", ans:292201338,
+   hint:"Ways to pick 5 of 69 is about 11.2 million. Then multiply by the 26 Powerball options.",
+   fact:"You're about 190× more likely to be struck by lightning this year than to win with one ticket.",
+   math:["Ways to choose 5 white balls = C(69,5) = 11,238,513.","Times 26 possible Powerballs.","11,238,513 × 26 = 292,201,338."],
+   src:["Combinatorics from the game's published rules",""]},
+  {cat:"Dice", q:"Rolling a Yahtzee on your first roll", sub:"All five dice show the same number, in one throw.", ans:1296,
+   hint:"The first die can be anything. Each of the other 4 has to match it.",
+   fact:"With all three rolls and keeping your best dice, the odds improve to about 1 in 22.",
+   math:["The first die can be any number (probability 1).","Each of the other 4 dice must match: (1/6)⁴ = 1/1,296.","So the odds are 1 in 1,296."],
+   src:["Basic probability with independent dice",""]},
+  {cat:"Coins", q:"Flipping a fair coin and getting 10 heads in a row", sub:"Ten flips, every single one heads.", ans:1024,
+   hint:"Each flip is 1 in 2. Multiply that 10 times.",
+   fact:"Your chances get cut in half with every extra flip, so 20 in a row is about 1 in a million.",
+   math:["Each flip: 1/2.","Ten independent flips: (1/2)¹⁰.","2¹⁰ = 1,024."],
+   src:["Basic probability",""]},
+  {cat:"Cards", q:"Being dealt a blackjack (Ace + 10-value card)", sub:"Your first two cards from one shuffled 52-card deck.", ans:20.7,
+   hint:"There are 4 aces and 16 ten-value cards (10, J, Q, K).",
+   fact:"Casinos pay 3-to-2 on a blackjack because it's rare enough to be worth a bonus.",
+   math:["Two-card hands = C(52,2) = 1,326.","Blackjack hands = 4 aces × 16 ten-cards = 64.","1,326 ÷ 64 ≈ 20.7."],
+   src:["Combinatorics",""]},
+  {cat:"Birthdays", q:"Two people sharing a birthday in a room of 23", sub:"Any pair at all, 365-day year.", ans:1.97,
+   hint:"Way more likely than most people think. Count how many *pairs* 23 people make: 253.",
+   fact:"This is the famous birthday paradox. With 70 people it's over 99.9%.",
+   math:["Find the chance nobody matches: 365/365 × 364/365 × … × 343/365 ≈ 0.493.","So the chance of a match = 1 − 0.493 ≈ 0.507 (50.7%).","1 ÷ 0.507 ≈ 1 in 1.97, basically a coin flip."],
+   src:["Classic probability (the birthday problem)",""]},
+  {cat:"Dice", q:"Rolling snake eyes (double 1s) with two dice", sub:"One roll of two regular six-sided dice.", ans:36,
+   hint:"Each die has 6 sides. How many combinations are there for two dice?",
+   fact:"The same odds apply to any specific double, like double sixes.",
+   math:["Total outcomes = 6 × 6 = 36.","Only one of those is 1-1.","So the odds are 1 in 36."],
+   src:["Basic probability",""]},
+  // ---- Batch 2 ----
+  {"cat": "Cards", "q": "Being dealt four of a kind in 5-card poker", "sub": "Four cards of the same rank (like four 7s), from a shuffled 52-card deck.", "ans": 4165, "hint": "There are 13 ranks to pick from, and the 5th card can be any of the other 48.", "fact": "Four of a kind beats a full house, which happens about 6 times as often.", "math": ["Possible 5-card hands = C(52,5) = 2,598,960.", "Four-of-a-kind hands = 13 ranks × 48 leftover cards = 624.", "2,598,960 ÷ 624 = 4,165."], "src": ["Combinatorics", ""]},
+  {"cat": "Hearing", "q": "A U.S. newborn being identified with permanent hearing loss", "sub": "Based on hearing screenings of babies born in 2022.", "ans": 588, "hint": "The CDC reports fewer than 2 cases for every 1,000 babies screened.", "fact": "More than 98% of U.S. newborns get a hearing screening, and over 6,000 babies born in 2022 were identified with permanent hearing loss.", "math": ["CDC: 1.7 babies with permanent hearing loss per 1,000 screened (2022).", "Flip it: 1,000 ÷ 1.7 ≈ 588.", "So about 1 in 588."], "src": ["CDC, Data and Statistics About Hearing Loss in Children", "https://www.cdc.gov/hearing-loss-children/data/"]},
+  {"cat": "Dice", "q": "Rolling a 7 with two dice", "sub": "One roll of two regular six-sided dice.", "ans": 6, "hint": "List the pairs that add to 7: 1+6, 2+5, …", "fact": "7 is the most common total with two dice, which is why it's the key number in the casino game craps.", "math": ["Total outcomes = 6 × 6 = 36.", "Pairs that make 7: (1,6) (2,5) (3,4) (4,3) (5,2) (6,1) = 6.", "36 ÷ 6 = 6."], "src": ["Basic probability", ""]},
+  {"cat": "Lottery", "q": "Winning the Florida Lotto jackpot with one ticket", "sub": "Match all 6 numbers drawn from 1 to 53.", "ans": 22957480, "hint": "It's just choosing 6 numbers out of 53. Order doesn't matter.", "fact": "That's about 13× easier than Powerball, but the jackpots are much smaller.", "math": ["Ways to choose 6 numbers from 53 = C(53,6).", "C(53,6) = 22,957,480.", "Only one combination wins."], "src": ["LotteryUSA, The math behind Florida Lotto", "https://www.lotteryusa.com/news/the-math-behind-florida-lotto"]},
+  {"cat": "Games", "q": "Winning a game show by switching doors (the Monty Hall problem)", "sub": "3 doors, 1 car. You pick a door, the host opens a different door with a goat, and you switch.", "ans": 1.5, "hint": "Your first pick is right 1/3 of the time. When it's wrong, switching always wins.", "fact": "Switching wins 2/3 of the time. Even many mathematicians refused to believe it at first.", "math": ["Your first pick is the car 1/3 of the time, so switching loses then.", "Your first pick is a goat 2/3 of the time; the host reveals the other goat, so switching wins.", "P(win by switching) = 2/3, which is 1 in 1.5."], "src": ["Classic probability puzzle", ""]},
+  {"cat": "People", "q": "A random person being left-handed", "sub": "Anyone in the world, using the strict definition of left-handed.", "ans": 9.43, "hint": "A huge 2020 study of 2.4 million people found it's around 1 in 10.", "fact": "If you count mixed-handed people too, the share of non-right-handers rises to about 18%.", "math": ["Meta-analysis of 2.4 million people: best estimate 10.6% left-handed.", "1 ÷ 0.106 ≈ 9.43.", "So about 1 in 9.4."], "src": ["University of St Andrews, World's biggest study of left-handedness", "https://news.st-andrews.ac.uk/archive/worlds-biggest-study-of-left-handedness"]},
+  {"cat": "Coins", "q": "Flipping a fair coin and getting 20 heads in a row", "sub": "Twenty flips, every single one heads.", "ans": 1048576, "hint": "10 heads in a row is 1 in 1,024. Now do that twice in a row.", "fact": "Each extra flip doubles the odds, so 30 in a row would be over 1 in a billion.", "math": ["Each flip: 1/2.", "Twenty flips: (1/2)²⁰.", "2²⁰ = 1,048,576."], "src": ["Basic probability", ""]},
+  {"cat": "Cards", "q": "Being dealt a full house in 5-card poker", "sub": "Three of one rank plus two of another (like three Kings and two 4s).", "ans": 694.17, "hint": "Pick a rank for the three (13 choices, 4 ways) and a rank for the pair (12 choices, 6 ways).", "fact": "A full house beats a flush, even though they're close in how often they happen.", "math": ["Three of a kind: 13 ranks × C(4,3)=4 ways = 52.", "Pair: 12 ranks × C(4,2)=6 ways = 72.", "52 × 72 = 3,744 hands; 2,598,960 ÷ 3,744 ≈ 694."], "src": ["Combinatorics", ""]},
+  {"cat": "Ireland", "q": "It being a \"wet day\" on a random day in the rainy west of Ireland", "sub": "A wet day means at least 1 mm of rain.", "ans": 1.62, "hint": "The wettest parts of the west get about 225 wet days a year.", "fact": "The east and southeast coasts only get about 151 wet days a year, so the west is much soggier.", "math": ["Parts of the west average about 225 wet days per year (Met Éireann).", "365 ÷ 225 ≈ 1.62.", "So about 1 in 1.6: most days!"], "src": ["Climate of Ireland (Met Éireann data)", "https://en.wikipedia.org/wiki/Climate_of_Ireland"]},
+  {"cat": "Dice", "q": "Rolling double sixes three times in a row", "sub": "Three rolls of two dice, every roll 6-6.", "ans": 46656, "hint": "Double sixes is 1 in 36 on one roll. Do it three times.", "fact": "That's 6⁶: the same odds as six separate dice all landing on 6 at once.", "math": ["One roll of 6-6: 1/36.", "Three in a row: (1/36)³.", "36³ = 46,656."], "src": ["Basic probability", ""]},
+  {"cat": "Birthdays", "q": "A random stranger having the same birthday as you", "sub": "Ignore leap years.", "ans": 365, "hint": "Your birthday is fixed. How many days could theirs fall on?", "fact": "Compare this to the birthday paradox: one specific match is rare, but any match in a group is common.", "math": ["Your birthday is one specific day.", "Their birthday could be any of 365 days.", "So 1 in 365."], "src": ["Basic probability", ""]},
+  {"cat": "Cards", "q": "Being dealt pocket aces in Texas Hold'em", "sub": "Your two face-down cards are both aces.", "ans": 221, "hint": "There are 6 ways to pick 2 of the 4 aces, out of 1,326 possible two-card hands.", "fact": "Pocket aces are the best starting hand in Hold'em. Players see them about once every 221 hands.", "math": ["Two-card hands = C(52,2) = 1,326.", "Ace pairs = C(4,2) = 6.", "1,326 ÷ 6 = 221."], "src": ["Combinatorics", ""]},
+  {"cat": "Games", "q": "Winning 5 rock-paper-scissors games in a row against a random player", "sub": "Ties count as losses. Your opponent picks randomly.", "ans": 243, "hint": "Each game you have a 1-in-3 chance to win.", "fact": "Real people aren't random: many throw rock first, which is why there are rock-paper-scissors strategy guides.", "math": ["One win: 1/3.", "Five in a row: (1/3)⁵.", "3⁵ = 243."], "src": ["Basic probability", ""]},
+  {"cat": "Twins", "q": "A U.S. birth being twins", "sub": "Any twins, identical or fraternal.", "ans": 32, "hint": "The CDC counts about 31 twin births for every 1,000 births.", "fact": "Identical twins are much rarer, only about 3 or 4 in every 1,000 births.", "math": ["CDC: about 31.2 twins per 1,000 live births.", "1,000 ÷ 31.2 ≈ 32.", "So about 1 in 32."], "src": ["UT Southwestern, citing CDC data", "https://utswmed.org/medblog/pregnancy-twins-genetic/"]},
+  {"cat": "Lottery", "q": "Winning the Mega Millions jackpot with one ticket", "sub": "Match 5 white balls (from 70) plus the gold Mega Ball (from 24).", "ans": 290472336, "hint": "C(70,5) is about 12.1 million. Then multiply by the 24 Mega Balls.", "fact": "Mega Millions cut one Mega Ball in April 2025, which made the jackpot slightly easier to win.", "math": ["Ways to choose 5 white balls = C(70,5) = 12,103,014.", "Times 24 possible Mega Balls.", "12,103,014 × 24 = 290,472,336."], "src": ["CBS News, Mega Millions 2025 rule changes", "https://www.cbsnews.com/news/mega-millions-price-increase-new-rules-2025"]},
+  {"cat": "Dice", "q": "Getting a large straight on your first Yahtzee roll", "sub": "Five dice showing 1-2-3-4-5 or 2-3-4-5-6.", "ans": 32.4, "hint": "Each straight has 5! = 120 orderings, and there are 2 straights. Total rolls = 6⁵.", "fact": "That's 40× more likely than rolling a Yahtzee on your first throw.", "math": ["Total outcomes = 6⁵ = 7,776.", "Straights: 2 kinds × 5! orderings = 240.", "7,776 ÷ 240 = 32.4."], "src": ["Combinatorics", ""]},
+  {"cat": "Games", "q": "Drawing names for Secret Santa with 10 friends and nobody getting themselves", "sub": "Names are drawn completely at random.", "ans": 2.72, "hint": "It's close to a famous math constant… the one used in compound interest.", "fact": "For any big group the answer is almost exactly 1 in e (about 1 in 2.718). Actuaries see e all the time in interest theory!", "math": ["Total ways to hand out 10 names = 10! = 3,628,800.", "Ways where nobody gets themselves (derangements) = 1,334,961.", "3,628,800 ÷ 1,334,961 ≈ 2.718 = e."], "src": ["Combinatorics (derangements)", ""]},
+  {"cat": "Tech", "q": "Guessing someone's 4-digit PIN on the first try", "sub": "Assume every PIN from 0000 to 9999 is equally likely.", "ans": 10000, "hint": "Each of the 4 digits has 10 options.", "fact": "Real PINs aren't random: 1234 is one of the most popular choices, so real guessers do much better than the math says.", "math": ["Each digit: 10 options.", "Four digits: 10 × 10 × 10 × 10.", "10⁴ = 10,000."], "src": ["Basic probability", ""]},
+  {"cat": "Cards", "q": "Being dealt a straight flush (not a royal) in 5-card poker", "sub": "Five cards in a row, same suit, like 5-6-7-8-9 of hearts.", "ans": 72193, "hint": "Each suit has 10 possible straights, but one of them is the royal flush.", "fact": "That's about 4× rarer than being struck by lightning at some point in your life.", "math": ["Straights per suit = 10 (A-5 up to 10-A); minus the royal = 9.", "9 × 4 suits = 36 hands.", "2,598,960 ÷ 36 ≈ 72,193."], "src": ["Combinatorics", ""]},
+  {"cat": "School", "q": "Guessing every answer right on an 8-question multiple-choice quiz", "sub": "4 choices per question, all random guesses.", "ans": 65536, "hint": "Each question is 1 in 4. Multiply 8 times.", "fact": "Guessing gets you about 2 right on average, which is why studying for Exam P is worth it.", "math": ["One question: 1/4.", "Eight questions: (1/4)⁸.", "4⁸ = 65,536."], "src": ["Basic probability", ""]},
+  {"cat": "Dice", "q": "Rolling at least one six in four rolls of a die", "sub": "One die, rolled four times.", "ans": 1.93, "hint": "Easier to find the chance of getting NO sixes, then subtract from 1.", "fact": "In the 1600s a gambler asked Pascal and Fermat about this bet, and their letters helped invent probability theory.", "math": ["Chance of no six in one roll: 5/6.", "No six in four rolls: (5/6)⁴ ≈ 0.482.", "At least one six: 1 − 0.482 = 0.518, about 1 in 1.93."], "src": ["Classic probability (the Chevalier de Méré problem)", ""]},
+  {"cat": "Music", "q": "A shuffled 10-song playlist playing in its original order", "sub": "Every possible order is equally likely.", "ans": 3628800, "hint": "How many different orders can 10 songs go in? That's 10 factorial.", "fact": "A 20-song playlist has about 2.4 quintillion possible orders. Good luck hearing it in order!", "math": ["First song: 10 choices, then 9, then 8 …", "Total orders = 10! = 3,628,800.", "Only one is the original order."], "src": ["Combinatorics", ""]},
+  {"cat": "Birthdays", "q": "Two people sharing a birthday in a class of 30", "sub": "Any pair at all, 365-day year.", "ans": 1.42, "hint": "With 23 people it's already about 50%. Now add 7 more people.", "fact": "Most teachers have seen this happen. With 30 students, a shared birthday is more likely than not.", "math": ["Chance nobody matches: 365/365 × 364/365 × … × 336/365 ≈ 0.294.", "Chance of a match: 1 − 0.294 = 0.706.", "1 ÷ 0.706 ≈ 1.42."], "src": ["Classic probability (the birthday problem)", ""]},
+  {"cat": "Cards", "q": "Being dealt a flush (not a straight flush) in 5-card poker", "sub": "Five cards of the same suit that aren't in a row.", "ans": 508.8, "hint": "Choose 5 of the 13 cards in a suit, times 4 suits, then subtract the straight flushes.", "fact": "Flushes beat straights because they're rarer: a straight is about 1 in 255.", "math": ["Same-suit hands: C(13,5) × 4 = 5,148.", "Subtract the 40 straight flushes: 5,108.", "2,598,960 ÷ 5,108 ≈ 508.8."], "src": ["Combinatorics", ""]},
+  {"cat": "Dice", "q": "Rolling a natural 20 twice in a row", "sub": "Two rolls of a 20-sided die, both 20s.", "ans": 400, "hint": "One natural 20 is 1 in 20.", "fact": "Many tabletop players swear their dice are \"cursed.\" Probability says streaks happen more than people expect.", "math": ["One roll: 1/20.", "Two in a row: (1/20)².", "20² = 400."], "src": ["Basic probability", ""]},
+  {"cat": "Cards", "q": "Being dealt any pocket pair in Texas Hold'em", "sub": "Your two face-down cards are the same rank.", "ans": 17, "hint": "Pocket aces is 1 in 221. There are 13 ranks.", "fact": "So you'll see a pocket pair about once every 17 hands at the poker table.", "math": ["Pairs per rank = C(4,2) = 6; times 13 ranks = 78.", "Two-card hands = 1,326.", "1,326 ÷ 78 = 17."], "src": ["Combinatorics", ""]},
+  {"cat": "Twins", "q": "A birth being identical twins", "sub": "Identical (one egg that splits), not fraternal.", "ans": 250, "hint": "It's about 3 to 4 per 1,000 births, and roughly the same all over the world.", "fact": "Unlike fraternal twins, identical twinning doesn't seem to run in families. It's basically random.", "math": ["Identical twins: about 4 per 1,000 births.", "1,000 ÷ 4 = 250.", "So about 1 in 250."], "src": ["Washington State Twin Registry", "https://wstwinregistry.org/twin-faqs/births/"]},
+  {"cat": "Cards", "q": "Drawing two hearts in a row from a deck", "sub": "Draw two cards without putting the first one back.", "ans": 17, "hint": "The first heart is 13/52. If it works, how many hearts are left?", "fact": "Not putting the card back matters: with replacement it would be 1 in 16.", "math": ["First card a heart: 13/52.", "Second card a heart: 12/51.", "13/52 × 12/51 = 1/17."], "src": ["Basic probability", ""]}
+];
+const LAUNCH = new Date(2026,11,15); // Dec 15, 2026, local time
+const MAX = 4;
+
+const $ = id => document.getElementById(id);
+const fmt = n => n >= 100 ? Math.round(n).toLocaleString("en-US") : (Math.round(n*100)/100).toLocaleString("en-US");
+const today = new Date(); today.setHours(0,0,0,0);
+const day = Math.max(0, Math.round((today - LAUNCH) / 864e5));
+const item = Q[day % Q.length];
+const key = "oddsle-" + today.getFullYear() + "-" + (today.getMonth()+1) + "-" + today.getDate();
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+let guesses = store.get(key, []);
+
+$("dayLine").textContent = "Oddsle #" + (day + 1) + " · " + today.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+$("cat").textContent = item.cat;
+$("q").textContent = "What are the odds of " + item.q.charAt(0).toLowerCase() + item.q.slice(1) + "?";
+$("qsub").textContent = item.sub;
+
+// Points: 100 for exact, dropping as you get further off (on a log scale).
+// 10x off or worse = 0 points.
+function grade(g){
+  const e = Math.abs(Math.log10(g / item.ans));
+  const pts = Math.max(0, Math.round(100 * (1 - e)));
+  const tier = pts >= 95 ? "win" : pts >= 70 ? "hot" : pts >= 40 ? "warm" : "cold";
+  const dir = g < item.ans ? "up" : "down";
+  return {pts, tier, dir};
+}
+const best = () => guesses.reduce((m, g) => Math.max(m, grade(g).pts), 0);
+const COLORS = {win:"var(--win)", hot:"var(--hot)", warm:"var(--warm)", cold:"var(--cold)"};
+const EMOJI = {win:"🎯", hot:"🟥", warm:"🟨", cold:"🟦"};
+const WORDS = {hot:"Hot!", warm:"Warm", cold:"Cold"};
+
+function render(){
+  const done = guesses.some(g => grade(g).tier === "win") || guesses.length >= MAX;
+  const rows = [];
+  for (let i = 0; i < MAX; i++){
+    const g = guesses[i];
+    if (g === undefined){ rows.push('<div class="try empty"></div>'); continue; }
+    const t = grade(g);
+    const arrow = t.tier === "win" ? "✓" : (t.dir === "up" ? "↑" : "↓");
+    const msg = t.tier === "win" ? "Bullseye! " + t.pts + " pts" : t.pts + " pts · " + WORDS[t.tier] + " · " + (t.dir === "up" ? "It's rarer" : "It's more common");
+    rows.push('<div class="try"><span class="n">1 in ' + fmt(g) + '</span><span class="msg">' + msg + '</span><span class="dot" style="background:' + COLORS[t.tier] + '">' + arrow + '</span></div>');
+  }
+  $("tries").innerHTML = rows.join("");
+
+  const h = $("hint");
+  if (guesses.length >= 2 || done){ h.style.display = "block"; h.textContent = "Hint: " + item.hint; }
+
+  $("go").disabled = done; $("num").disabled = done; $("slider").disabled = done;
+  if (done) showReveal();
+}
+
+function showReveal(){
+  const b = best();
+  $("reveal").style.display = "block";
+  $("verdict").textContent = "Your score: " + b + "/100 · " + (b >= 95 ? "Bullseye!" : b >= 80 ? "Great guess!" : b >= 50 ? "Not bad!" : "Tough one!") + " The real odds are:";
+  $("answer").textContent = "1 in " + fmt(item.ans);
+  const bg = guesses.reduce((a, g) => grade(g).pts > grade(a).pts ? g : a, guesses[0]);
+  $("range").textContent = "Your closest guess: 1 in " + fmt(bg) + " (" + grade(bg).pts + " pts)";
+  $("fact").textContent = item.fact;
+  $("math").innerHTML = "";
+  item.math.forEach(m => { const li = document.createElement("li"); li.textContent = m; $("math").appendChild(li); });
+  const s = $("src"); s.textContent = "Source: ";
+  if (item.src[1]){ const a = document.createElement("a"); a.href = item.src[1]; a.textContent = item.src[0]; a.target = "_blank"; a.rel = "noopener"; s.appendChild(a); }
+  else s.append(item.src[0]);
+  $("grid").textContent = guesses.map(g => EMOJI[grade(g).tier]).join("");
+  const tick = () => {
+    const now = new Date(), mid = new Date(now); mid.setHours(24,0,0,0);
+    const m = Math.max(0, Math.floor((mid - now) / 6e4));
+    $("next").textContent = "Next Oddsle in " + Math.floor(m / 60) + "h " + (m % 60) + "m";
+  };
+  tick(); clearInterval(window.__t); window.__t = setInterval(tick, 30000);
+}
+
+function parse(v){
+  v = String(v).toLowerCase().replace(/[, ]/g, "").replace(/^1in/, "");
+  let m = 1;
+  if (/k$/.test(v)){ m = 1e3; v = v.slice(0,-1); }
+  else if (/m$|million$/.test(v)){ m = 1e6; v = v.replace(/m(illion)?$/, ""); }
+  else if (/b$|billion$/.test(v)){ m = 1e9; v = v.replace(/b(illion)?$/, ""); }
+  const n = parseFloat(v) * m;
+  return isFinite(n) ? n : NaN;
+}
+const toSlider = n => Math.log10(Math.max(2, n));
+const fromSlider = s => { const n = Math.pow(10, s); return n < 100 ? Math.round(n * 10) / 10 : Number(n.toPrecision(2)); };
+
+$("slider").addEventListener("input", e => { $("num").value = fmt(fromSlider(+e.target.value)); $("err").textContent = ""; });
+$("num").addEventListener("input", e => { const n = parse(e.target.value); if (n >= 1) $("slider").value = toSlider(n); });
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const n = parse($("num").value);
+  if (!(n >= 1)){ $("err").textContent = "Type a number like 500, 25k or 3 million."; return; }
+  if (n > 1e12){ $("err").textContent = "Let's keep it under 1 in a trillion."; return; }
+  $("err").textContent = "";
+  guesses.push(n); store.set(key, guesses);
+  if (guesses.some(g => grade(g).tier === "win") || guesses.length >= MAX) saveStats();
+  $("num").value = "";
+  render();
+});
+
+const NEW = {played:0, total:0, top:0, streak:0, lastDay:null};
+function saveStats(){
+  const st = store.get("oddsle-points", NEW);
+  if (st.lastDay === day) return;
+  st.streak = st.lastDay === day - 1 ? st.streak + 1 : 1;
+  st.played++; st.total += best(); st.top = Math.max(st.top, best()); st.lastDay = day;
+  store.set("oddsle-points", st);
+}
+
+$("share").addEventListener("click", async () => {
+  const text = "Oddsle #" + (day + 1) + ": " + best() + "/100\n" + $("grid").textContent + "\nhttps://kaitlynag.github.io/oddsle/";
+  try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied!"; }
+  catch(err){ $("share").textContent = "Copy didn't work"; }
+  setTimeout(() => $("share").textContent = "Copy result", 1800);
+});
+
+function openDlg(d){ try{ d.showModal(); }catch(e){ d.setAttribute("open",""); } }
+$("helpBtn").addEventListener("click", () => openDlg($("help")));
+$("statsBtn").addEventListener("click", () => {
+  const st = store.get("oddsle-points", NEW);
+  const avg = st.played ? Math.round(st.total / st.played) : 0;
+  $("statsBox").innerHTML = [[st.played,"Played"],[avg,"Avg score"],[st.top,"Best score"],[st.streak,"Day streak"]].map(x => "<div><b>" + x[0] + "</b><span>" + x[1] + "</span></div>").join("");
+  openDlg($("statsDlg"));
+});
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+
+if (!store.get("oddsle-seen", false)){ store.set("oddsle-seen", true); openDlg($("help")); }
+render();
+}
+</script>
+<script data-goatcounter="https://kaitlynag.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
