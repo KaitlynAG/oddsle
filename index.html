@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oddsle</title>
+<meta name="claude:search" content="Oddsle is a daily probability guessing game, like Wordle for odds. Each day players get one real-world event and four tries to guess its odds as 1 in N, where each guess scores up to 100 points by closeness, with hotter or colder hints after each guess. The answer reveals the math and the source, and results can be copied as an emoji grid. Bright yellow board with bold rounded type.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#17160f);--card:light-dark(#fffdf3,#24221a);--ink:light-dark(#1b1b1b,#f6f1dc);--mute:light-dark(#5b5640,#b8b194);--blue:light-dark(#2d5bff,#7d9bff);--line:light-dark(#1b1b1b,#f6f1dc);--hot:#ff5a36;--warm:#ffb020;--cold:#5aa9ff;--win:#20b26b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"DM Sans",sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{max-width:640px;margin:0 auto;padding:18px 16px 6px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo h1{font-size:40px;font-weight:700;letter-spacing:-.5px}
+.die{width:40px;height:40px;flex:none}
+.hbtns{display:flex;gap:8px}
+.ib{min-width:44px;height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+.sub{max-width:640px;margin:0 auto;padding:0 16px 14px;color:var(--mute);font-weight:500}
+</style>
+<header>
+  <div class="logo">
+    <svg class="die" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="9" fill="var(--card)" stroke="var(--line)" stroke-width="3"/><circle cx="13" cy="13" r="3.2" fill="var(--ink)"/><circle cx="20" cy="20" r="3.2" fill="var(--hot)"/><circle cx="27" cy="27" r="3.2" fill="var(--ink)"/></svg>
+    <h1>Oddsle</h1>
+  </div>
+  <div class="hbtns">
+    <button class="ib" id="helpBtn" aria-label="How to play">?</button>
+    <button class="ib" id="statsBtn">Stats</button>
+  </div>
+</header>
+<p class="sub" id="dayLine">Today's odds</p>
+
+<style>
+main{max-width:640px;margin:0 auto;padding:0 16px 40px}
+.board{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:22px;box-shadow:6px 6px 0 var(--line)}
+.tag{display:inline-block;background:var(--blue);color:#fff;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px}
+.q{font-size:clamp(24px,5.5vw,34px);font-weight:600;margin:14px 0 6px}
+.qsub{color:var(--mute);margin:0 0 18px}
+.rule{margin:-8px 0 18px;font-weight:700;font-size:14px;color:var(--blue)}
+.guess-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.guess-row label{font-family:Fredoka,sans-serif;font-size:28px;font-weight:600}
+#num{flex:1 1 180px;font-size:24px;font-weight:700;padding:10px 14px;border:3px solid var(--line);border-radius:14px;background:var(--bg);font-family:Fredoka,sans-serif}
+#go{height:56px;padding:0 24px;border:3px solid var(--line);border-radius:14px;background:var(--hot);color:#fff;font-family:Fredoka,sans-serif;font-size:22px;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--line)}
+#go:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+#go:disabled{opacity:.5;cursor:default}
+#slider{width:100%;margin:18px 0 4px;accent-color:var(--blue);height:28px}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.err{color:var(--hot);font-weight:700;min-height:1.5em;margin:6px 0 0}
+</style>
+<main>
+<section class="board" aria-live="polite">
+  <span class="tag" id="cat">Daily challenge</span>
+  <h2 class="q" id="q">Loading today's question…</h2>
+  <p class="qsub" id="qsub"></p>
+  <p class="rule">Your closest guess is your score, out of 100.</p>
+
+  <form id="form" autocomplete="off">
+    <div class="guess-row">
+      <label for="num">1 in</label>
+      <input id="num" inputmode="numeric" placeholder="e.g. 10,000">
+      <button id="go" type="submit">Guess</button>
+    </div>
+    <input id="slider" type="range" min="0.3" max="9" step="0.01" value="4" aria-label="Slide to pick your guess">
+    <div class="scale"><span>1 in 2</span><span>1 in 1,000</span><span>1 in 1 million</span><span>1 in 1 billion</span></div>
+    <p class="err" id="err"></p>
+  </form>
+
+<style>
+.tries{display:grid;gap:8px;margin-top:6px}
+.try{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 14px;border:2px solid var(--line);border-radius:14px;font-weight:700}
+.try .n{font-family:Fredoka,sans-serif;font-size:20px}
+.try .msg{font-weight:500;font-size:15px}
+.try .dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:#fff;font-size:15px}
+.try.empty{border-style:dashed;opacity:.45;min-height:50px}
+.hint{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:var(--bg);font-weight:500;display:none}
+</style>
+  <div class="tries" id="tries"></div>
+  <p class="hint" id="hint"></p>
+</section>
+
+<style>
+.reveal{display:none;margin-top:22px;background:var(--card);border:3px solid var(--line);border-radius:22px;padding:22px}
+.reveal .big{font-family:Fredoka,sans-serif;font-size:clamp(34px,9vw,52px);font-weight:700;color:var(--blue);margin:4px 0 2px}
+.reveal h3{font-size:24px;margin-bottom:4px}
+.range{margin:0 0 10px;font-weight:700;color:var(--mute)}
+.math{background:var(--bg);border-radius:14px;padding:14px 16px;margin:14px 0;font-weight:500}
+.math ol{margin:0;padding-left:20px}
+.src{font-size:14px;color:var(--mute)}
+.src a{color:var(--blue)}
+.share-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+#share{height:48px;padding:0 22px;border:3px solid var(--line);border-radius:14px;background:var(--win);color:#fff;font-family:Fredoka,sans-serif;font-size:20px;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--line)}
+#grid{font-size:22px;letter-spacing:2px}
+.next{margin-top:12px;color:var(--mute);font-weight:500}
+</style>
+<section class="reveal" id="reveal">
+  <h3 id="verdict"></h3>
+  <div class="big" id="answer"></div>
+  <p class="range" id="range"></p>
+  <p id="fact"></p>
+  <div class="math"><strong>The math</strong><ol id="math"></ol></div>
+  <p class="src" id="src"></p>
+  <div class="share-row"><button id="share" type="button">Copy result</button><span id="grid"></span></div>
+  <p class="next" id="next"></p>
+</section>
+
+<style>
+footer{text-align:center;color:var(--mute);font-size:14px;padding:6px 16px 30px}
+dialog{border:3px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);max-width:440px;width:calc(100% - 32px);padding:22px;box-shadow:6px 6px 0 var(--line)}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog h2{font-size:28px;margin-bottom:10px}
+dialog ul{padding-left:20px}
+.key{display:grid;gap:6px;margin:12px 0}
+.key div{display:flex;gap:10px;align-items:center}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center;margin:10px 0 16px}
+.stats b{display:block;font-family:Fredoka,sans-serif;font-size:32px}
+.stats span{font-size:13px;color:var(--mute)}
+.close{height:44px;padding:0 20px;border:2px solid var(--line);border-radius:999px;background:var(--bg);font-weight:700;cursor:pointer}
+</style>
+</main>
+<footer>A new question every day at midnight · Made by Kaitlyn Greenwald</footer>
+
+<dialog id="help">
+  <h2>How to play</h2>
+  <p>Every day there's one real-world event. Guess its odds as <strong>1 in ___</strong>. You get 4 tries.</p><p>Every guess scores up to <strong>100 points</strong> based on how close it is. Your best guess is your score for the day. Guessing 10× off (or worse) scores 0.</p>
+  <div class="key">
+    <div><span class="sw" style="background:var(--win)"></span>Bullseye: 95+ points (within about 10%), ends the round</div>
+    <div><span class="sw" style="background:var(--hot)"></span>Hot: 70–94 points (within about 2×)</div>
+    <div><span class="sw" style="background:var(--warm)"></span>Warm: 40–69 points (within about 4×)</div>
+    <div><span class="sw" style="background:var(--cold)"></span>Cold: under 40 points</div>
+  </div>
+  <p>Arrows tell you which way to go: ↑ means it's <em>rarer</em> than your guess (go bigger), ↓ means it's <em>more common</em> (go smaller). A hint unlocks after your second guess.</p>
+  <button class="close" type="button" data-close>Let's play</button>
+</dialog>
+
+<dialog id="statsDlg">
+  <h2>Your stats</h2>
+  <div class="stats" id="statsBox"></div>
+  <button class="close" type="button" data-close>Close</button>
+</dialog>
+
+<script>
+{
+// ---- Question bank: one per day, cycles in order. Add more anytime! ----
+const Q = [
+  {cat:"Weather", q:"Getting struck by lightning in a given year", sub:"Any one person in the U.S., in a single year.", ans:1509000,
+   hint:"The U.S. has about 332 million people, and roughly 220 are struck each year.",
+   fact:"Over an 80-year lifetime that shrinks to about 1 in 18,900. Most people who are struck survive.",
+   math:["NOAA counts about 22 deaths + 198 injuries = 220 people struck per year (2013–2022 average).","U.S. population ≈ 332,000,000.","332,000,000 ÷ 220 ≈ 1,509,000."],
+   src:["NOAA, lightning safety FAQ","https://www.noaa.gov/node/10811"]},
+  {cat:"Cards", q:"Being dealt a royal flush in 5-card poker", sub:"A-K-Q-J-10, all the same suit, from a shuffled 52-card deck.", ans:649740,
+   hint:"There are only 4 royal flushes (one per suit), and about 2.6 million possible hands.",
+   fact:"Most poker players will never see one dealt to them in their whole life.",
+   math:["Possible 5-card hands = C(52,5) = 2,598,960.","Royal flushes = 4 (one per suit).","2,598,960 ÷ 4 = 649,740."],
+   src:["Pure combinatorics, no data needed",""]},
+  {cat:"Birthdays", q:"Being born on February 29 (leap day)", sub:"Assume birthdays are spread evenly across the calendar.", ans:1461,
+   hint:"Leap day shows up once every 4 years. How many days are in 4 years?",
+   fact:"That's roughly 5 million \"leaplings\" worldwide, who only get a true birthday every 4 years.",
+   math:["Four years = 365 × 4 + 1 = 1,461 days.","Only one of those days is February 29.","So the odds are 1 in 1,461."],
+   src:["Simple probability, assuming evenly spread births",""]},
+  {cat:"Sports", q:"An average golfer making a hole-in-one on a par 3", sub:"One tee shot, average amateur player.", ans:12500,
+   hint:"Tour pros do it about 1 in 2,500 shots. Regular golfers are about 5× worse.",
+   fact:"Insurers actually sell \"hole-in-one insurance\" to tournaments that offer prizes, priced off this number. That's actuarial work!",
+   math:["The National Hole-in-One Registry estimates odds from reported aces vs. rounds played.","Pros: about 1 in 2,500. Low handicappers: about 1 in 5,000.","Average golfer: about 1 in 12,500."],
+   src:["PGA of America, citing the National Hole-in-One Registry","https://www.pga.com/archive/odds-hole-in-one-albatross-condor"]},
+  {cat:"Lottery", q:"Winning the Powerball jackpot with one ticket", sub:"Match 5 white balls (from 69) plus the red Powerball (from 26).", ans:292201338,
+   hint:"Ways to pick 5 of 69 is about 11.2 million. Then multiply by the 26 Powerball options.",
+   fact:"You're about 190× more likely to be struck by lightning this year than to win with one ticket.",
+   math:["Ways to choose 5 white balls = C(69,5) = 11,238,513.","Times 26 possible Powerballs.","11,238,513 × 26 = 292,201,338."],
+   src:["Combinatorics from the game's published rules",""]},
+  {cat:"Dice", q:"Rolling a Yahtzee on your first roll", sub:"All five dice show the same number, in one throw.", ans:1296,
+   hint:"The first die can be anything. Each of the other 4 has to match it.",
+   fact:"With all three rolls and keeping your best dice, the odds improve to about 1 in 22.",
+   math:["The first die can be any number (probability 1).","Each of the other 4 dice must match: (1/6)⁴ = 1/1,296.","So the odds are 1 in 1,296."],
+   src:["Basic probability with independent dice",""]},
+  {cat:"Coins", q:"Flipping a fair coin and getting 10 heads in a row", sub:"Ten flips, every single one heads.", ans:1024,
+   hint:"Each flip is 1 in 2. Multiply that 10 times.",
+   fact:"Your chances get cut in half with every extra flip, so 20 in a row is about 1 in a million.",
+   math:["Each flip: 1/2.","Ten independent flips: (1/2)¹⁰.","2¹⁰ = 1,024."],
+   src:["Basic probability",""]},
+  {cat:"Cards", q:"Being dealt a blackjack (Ace + 10-value card)", sub:"Your first two cards from one shuffled 52-card deck.", ans:20.7,
+   hint:"There are 4 aces and 16 ten-value cards (10, J, Q, K).",
+   fact:"Casinos pay 3-to-2 on a blackjack because it's rare enough to be worth a bonus.",
+   math:["Two-card hands = C(52,2) = 1,326.","Blackjack hands = 4 aces × 16 ten-cards = 64.","1,326 ÷ 64 ≈ 20.7."],
+   src:["Combinatorics",""]},
+  {cat:"Birthdays", q:"Two people sharing a birthday in a room of 23", sub:"Any pair at all, 365-day year.", ans:1.97,
+   hint:"Way more likely than most people think. Count how many *pairs* 23 people make: 253.",
+   fact:"This is the famous birthday paradox. With 70 people it's over 99.9%.",
+   math:["Find the chance nobody matches: 365/365 × 364/365 × … × 343/365 ≈ 0.493.","So the chance of a match = 1 − 0.493 ≈ 0.507 (50.7%).","1 ÷ 0.507 ≈ 1 in 1.97, basically a coin flip."],
+   src:["Classic probability (the birthday problem)",""]},
+  {cat:"Dice", q:"Rolling snake eyes (double 1s) with two dice", sub:"One roll of two regular six-sided dice.", ans:36,
+   hint:"Each die has 6 sides. How many combinations are there for two dice?",
+   fact:"The same odds apply to any specific double, like double sixes.",
+   math:["Total outcomes = 6 × 6 = 36.","Only one of those is 1-1.","So the odds are 1 in 36."],
+   src:["Basic probability",""]}
+];
+const LAUNCH = new Date(2026,11,15); // Dec 15, 2026, local time
+const MAX = 4;
+
+const $ = id => document.getElementById(id);
+const fmt = n => n >= 100 ? Math.round(n).toLocaleString("en-US") : (Math.round(n*100)/100).toLocaleString("en-US");
+const today = new Date(); today.setHours(0,0,0,0);
+const day = Math.max(0, Math.round((today - LAUNCH) / 864e5));
+const item = Q[day % Q.length];
+const key = "oddsle-" + today.getFullYear() + "-" + (today.getMonth()+1) + "-" + today.getDate();
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+
+let guesses = store.get(key, []);
+
+$("dayLine").textContent = "Oddsle #" + (day + 1) + " · " + today.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+$("cat").textContent = item.cat;
+$("q").textContent = "What are the odds of " + item.q.charAt(0).toLowerCase() + item.q.slice(1) + "?";
+$("qsub").textContent = item.sub;
+
+// Points: 100 for exact, dropping as you get further off (on a log scale).
+// 10x off or worse = 0 points.
+function grade(g){
+  const e = Math.abs(Math.log10(g / item.ans));
+  const pts = Math.max(0, Math.round(100 * (1 - e)));
+  const tier = pts >= 95 ? "win" : pts >= 70 ? "hot" : pts >= 40 ? "warm" : "cold";
+  const dir = g < item.ans ? "up" : "down";
+  return {pts, tier, dir};
+}
+const best = () => guesses.reduce((m, g) => Math.max(m, grade(g).pts), 0);
+const COLORS = {win:"var(--win)", hot:"var(--hot)", warm:"var(--warm)", cold:"var(--cold)"};
+const EMOJI = {win:"🎯", hot:"🟥", warm:"🟨", cold:"🟦"};
+const WORDS = {hot:"Hot!", warm:"Warm", cold:"Cold"};
+
+function render(){
+  const done = guesses.some(g => grade(g).tier === "win") || guesses.length >= MAX;
+  const rows = [];
+  for (let i = 0; i < MAX; i++){
+    const g = guesses[i];
+    if (g === undefined){ rows.push('<div class="try empty"></div>'); continue; }
+    const t = grade(g);
+    const arrow = t.tier === "win" ? "✓" : (t.dir === "up" ? "↑" : "↓");
+    const msg = t.tier === "win" ? "Bullseye! " + t.pts + " pts" : t.pts + " pts · " + WORDS[t.tier] + " · " + (t.dir === "up" ? "It's rarer" : "It's more common");
+    rows.push('<div class="try"><span class="n">1 in ' + fmt(g) + '</span><span class="msg">' + msg + '</span><span class="dot" style="background:' + COLORS[t.tier] + '">' + arrow + '</span></div>');
+  }
+  $("tries").innerHTML = rows.join("");
+
+  const h = $("hint");
+  if (guesses.length >= 2 || done){ h.style.display = "block"; h.textContent = "Hint: " + item.hint; }
+
+  $("go").disabled = done; $("num").disabled = done; $("slider").disabled = done;
+  if (done) showReveal();
+}
+
+function showReveal(){
+  const b = best();
+  $("reveal").style.display = "block";
+  $("verdict").textContent = "Your score: " + b + "/100 · " + (b >= 95 ? "Bullseye!" : b >= 80 ? "Great guess!" : b >= 50 ? "Not bad!" : "Tough one!") + " The real odds are:";
+  $("answer").textContent = "1 in " + fmt(item.ans);
+  const bg = guesses.reduce((a, g) => grade(g).pts > grade(a).pts ? g : a, guesses[0]);
+  $("range").textContent = "Your closest guess: 1 in " + fmt(bg) + " (" + grade(bg).pts + " pts)";
+  $("fact").textContent = item.fact;
+  $("math").innerHTML = "";
+  item.math.forEach(m => { const li = document.createElement("li"); li.textContent = m; $("math").appendChild(li); });
+  const s = $("src"); s.textContent = "Source: ";
+  if (item.src[1]){ const a = document.createElement("a"); a.href = item.src[1]; a.textContent = item.src[0]; a.target = "_blank"; a.rel = "noopener"; s.appendChild(a); }
+  else s.append(item.src[0]);
+  $("grid").textContent = guesses.map(g => EMOJI[grade(g).tier]).join("");
+  $("next").textContent = "Come back tomorrow for a new question.";
+}
+
+function parse(v){
+  v = String(v).toLowerCase().replace(/[, ]/g, "").replace(/^1in/, "");
+  let m = 1;
+  if (/k$/.test(v)){ m = 1e3; v = v.slice(0,-1); }
+  else if (/m$|million$/.test(v)){ m = 1e6; v = v.replace(/m(illion)?$/, ""); }
+  else if (/b$|billion$/.test(v)){ m = 1e9; v = v.replace(/b(illion)?$/, ""); }
+  const n = parseFloat(v) * m;
+  return isFinite(n) ? n : NaN;
+}
+const toSlider = n => Math.log10(Math.max(2, n));
+const fromSlider = s => { const n = Math.pow(10, s); return n < 100 ? Math.round(n * 10) / 10 : Number(n.toPrecision(2)); };
+
+$("slider").addEventListener("input", e => { $("num").value = fmt(fromSlider(+e.target.value)); $("err").textContent = ""; });
+$("num").addEventListener("input", e => { const n = parse(e.target.value); if (n >= 1) $("slider").value = toSlider(n); });
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const n = parse($("num").value);
+  if (!(n >= 1)){ $("err").textContent = "Type a number like 500, 25k or 3 million."; return; }
+  if (n > 1e12){ $("err").textContent = "Let's keep it under 1 in a trillion."; return; }
+  $("err").textContent = "";
+  guesses.push(n); store.set(key, guesses);
+  if (guesses.some(g => grade(g).tier === "win") || guesses.length >= MAX) saveStats();
+  $("num").value = "";
+  render();
+});
+
+const NEW = {played:0, total:0, top:0, streak:0, lastDay:null};
+function saveStats(){
+  const st = store.get("oddsle-points", NEW);
+  if (st.lastDay === day) return;
+  st.streak = st.lastDay === day - 1 ? st.streak + 1 : 1;
+  st.played++; st.total += best(); st.top = Math.max(st.top, best()); st.lastDay = day;
+  store.set("oddsle-points", st);
+}
+
+$("share").addEventListener("click", async () => {
+  const text = "Oddsle #" + (day + 1) + ": " + best() + "/100\n" + $("grid").textContent;
+  try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied!"; }
+  catch(err){ $("share").textContent = "Copy didn't work"; }
+  setTimeout(() => $("share").textContent = "Copy result", 1800);
+});
+
+function openDlg(d){ try{ d.showModal(); }catch(e){ d.setAttribute("open",""); } }
+$("helpBtn").addEventListener("click", () => openDlg($("help")));
+$("statsBtn").addEventListener("click", () => {
+  const st = store.get("oddsle-points", NEW);
+  const avg = st.played ? Math.round(st.total / st.played) : 0;
+  $("statsBox").innerHTML = [[st.played,"Played"],[avg,"Avg score"],[st.top,"Best score"],[st.streak,"Day streak"]].map(x => "<div><b>" + x[0] + "</b><span>" + x[1] + "</span></div>").join("");
+  openDlg($("statsDlg"));
+});
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+
+if (!store.get("oddsle-seen", false)){ store.set("oddsle-seen", true); openDlg($("help")); }
+render();
+}
+</script>
+</body>
+</html>
